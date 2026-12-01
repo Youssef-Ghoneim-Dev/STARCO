@@ -6,6 +6,10 @@
 
     gap: 12px;
 
+    flex: 1 1 620px;
+
+    justify-content: flex-end;
+
     min-width: 0;
 
     max-width: 100%;
@@ -84,7 +88,7 @@ html[data-theme="dark"] .projects-locked-status strong {
     background: rgba(130, 94, 208, .2);
 }
 
-@media (min-width: 601px) and (max-width: 1300px) {
+@media (min-width: 601px) and (max-width: 1400px) {
     .projects-header {
         flex-direction: column;
         align-items: stretch;
@@ -135,6 +139,10 @@ html[data-theme="dark"] .projects-locked-status strong {
         justify-content: center;
         padding: 10px 16px;
         white-space: nowrap;
+    }
+
+    .projects-grid {
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     }
 }
 
@@ -430,6 +438,10 @@ html[data-theme="dark"] .panel-index-card-project strong {
         display: grid;
         grid-template-columns: 48px minmax(0, 1fr);
         gap: 9px;
+
+        width: 100%;
+
+        justify-content: stretch;
 
     }
 

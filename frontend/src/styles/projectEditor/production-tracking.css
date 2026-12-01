@@ -64,7 +64,7 @@
 .production-project-overview {
     display: grid;
     grid-template-columns: minmax(360px, 1.2fr) minmax(540px, 1fr);
-    align-items: stretch;
+    align-items: end;
     border: 1px solid var(--production-border);
     border-radius: 13px;
     background: var(--production-surface);
@@ -1088,6 +1088,7 @@
 
 .panel-production-quantity {
     align-content: center;
+    min-width: 165px;
 }
 
 .panel-production-quantity input {
@@ -1223,6 +1224,13 @@
     font: inherit;
     font-weight: 800;
     cursor: pointer;
+}
+
+.panel-delivery-request button {
+    align-self: end;
+    min-height: 58px;
+    height: 58px;
+    white-space: nowrap;
 }
 
 .panel-delivery-request button svg {

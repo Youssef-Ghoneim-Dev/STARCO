@@ -25,11 +25,20 @@ const { captureAfterSuccessfulMutation, trackDashboardRequest } = require("./ser
 const ensureUserIndexes = require("./DB/ensureUserIndexes");
 const erwhandling = require("./midelwers/Handeling error");
 
-// Only the deployed web app is allowed to make browser requests to this API.
-// Requests without an Origin are internal/server-to-server and do not need CORS.
+// Only the deployed web app and the known local development servers are
+// allowed to make browser requests to this API. Requests without an Origin
+// are internal/server-to-server and do not need CORS.
+const localDevelopmentOrigins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:5000",
+    "http://127.0.0.1:5000",
+];
 const allowedOrigins = new Set(
-    String(process.env.FRONTEND_ORIGIN || "https://starco-pricing.vercel.app")
-        .split(",")
+    [
+        ...String(process.env.FRONTEND_ORIGIN || "https://starco-pricing.vercel.app").split(","),
+        ...localDevelopmentOrigins,
+    ]
         .map((origin) => origin.trim().replace(/\/$/, ""))
         .filter(Boolean),
 );
