@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -13,7 +13,6 @@ import SaveActions from "../components/projects/projectEditor/SaveActions";
 import { ProjectProvider, useProject } from "../context/ProjectContext";
 import WhatsappProjectData from "../components/projects/projectEditor/WhatsappProjectData";
 import MarketingProjectEditor from "../components/projects/projectEditor/MarketingProjectEditor";
-import ExecutionPdfWorkspace from "../components/projects/projectEditor/ExecutionPdfWorkspace";
 import { useAuth } from "../context/AuthContext";
 import { claimPanel, getProject } from "../services/projectsAPI";
 import { getPanelNameDirection } from "../utils/panelNameDirection";
@@ -28,6 +27,20 @@ import {
   PRODUCTION_EXECUTION_REFERENCE_ROLES,
 } from "../utils/roles";
 import "../styles/ProjectEditor.css";
+
+const ExecutionPdfWorkspace = lazy(
+  () => import("../components/projects/projectEditor/ExecutionPdfWorkspace"),
+);
+
+function ExecutionWorkspace() {
+  return (
+    <Suspense
+      fallback={<div className="route-loading">جاري تحميل مساحة PDF التنفيذ...</div>}
+    >
+      <ExecutionPdfWorkspace />
+    </Suspense>
+  );
+}
 
 const FULL_ENGINEER_PRODUCTION_ENTRY_STATUSES = new Set([
   "manufacturingFilesReady",
@@ -220,7 +233,7 @@ function CompletedMarketingProject({ message, showExecution }) {
       )}
       <ProjectAuditSummary />
       <ProjectPreviewLink />
-      {showExecution && <ExecutionPdfWorkspace />}
+      {showExecution && <ExecutionWorkspace />}
       <PanelsTabs
         readOnly
         openedPanel={openedPanel}
@@ -366,7 +379,7 @@ function ProjectWorkspace({ readOnly, isMarketer }) {
           />
           {user.role === "MarketingManager" && <ProjectPreviewLink />}
           <PanelEditSummary panel={activePanel} />
-          {user.role === "MarketingManager" && <ExecutionPdfWorkspace />}
+          {user.role === "MarketingManager" && <ExecutionWorkspace />}
           <PanelsTabs readOnly />
           <WhatsappProjectData />
         </>
@@ -387,7 +400,7 @@ function ProjectWorkspace({ readOnly, isMarketer }) {
         <PanelEditSummary panel={activePanel} />
         {(user?.role === "OwnerManager" ||
           (isDrawingEngineerRole(user?.role) &&
-            project?.source === "manual")) && <ExecutionPdfWorkspace />}
+            project?.source === "manual")) && <ExecutionWorkspace />}
         <div className="whatsapp-project-tabs" dir="rtl">
           <button
             className={tab === "project-data" ? "active" : ""}
@@ -425,7 +438,7 @@ function ProjectWorkspace({ readOnly, isMarketer }) {
     return (
       <>
         {!canViewProductionReferences && <ProjectPreviewLink />}
-        <ExecutionPdfWorkspace />
+        <ExecutionWorkspace />
         <PanelEditSummary panel={activePanel} />
         {canViewProductionReferences ? (
           <details
@@ -500,7 +513,7 @@ function ProjectWorkspace({ readOnly, isMarketer }) {
   if (!isWhatsappProject)
     return (
       <>
-        {isExecutionPhase && <ExecutionPdfWorkspace />}
+        {isExecutionPhase && <ExecutionWorkspace />}
         <QuoteEditor
           readOnly={editorReadOnly}
           readOnlyMessage={readOnlyMessage}
@@ -515,7 +528,7 @@ function ProjectWorkspace({ readOnly, isMarketer }) {
           لذلك تظهر لك بياناتها الهندسية للمعاينة فقط.
         </div>
       )}
-      {isExecutionPhase && <ExecutionPdfWorkspace />}
+      {isExecutionPhase && <ExecutionWorkspace />}
       <div className="whatsapp-project-tabs" dir="rtl">
         <button
           className={tab === "project-data" ? "active" : ""}

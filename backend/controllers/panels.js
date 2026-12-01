@@ -5,10 +5,15 @@ const {
     createUploadUrl,
       createDownloadUrl,
     getVerifiedStoredFile,
+    readStoredFileHeader,
     downloadStoredFile,
     deleteStoredFile,
     MAX_SINGLE_PART_UPLOAD_BYTES,
 } = require("../services/r2Storage");
+const {
+    isDeclaredMediaAllowed,
+    hasMatchingMediaSignature,
+} = require("../services/mediaFileValidation");
 const jwt = require("jsonwebtoken");
 const {
     sendExecutionPdfRequested,
@@ -117,6 +122,15 @@ const productionStageNames = {
     assembly: "مرحلة التجميع",
 };
 const executionPdfPurposes = ["page2", "page3", "page4", "gallery"];
+const manufacturingExtensions = new Set([
+    ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif",
+    ".dxf", ".dwg", ".pdf", ".zip", ".rar", ".7z",
+]);
+const extensionOf = (fileName) => {
+    const name = String(fileName || "").trim();
+    const dot = name.lastIndexOf(".");
+    return dot >= 0 ? name.slice(dot).toLowerCase() : "";
+};
 const history = (req, from, to, action, note = "") => ({
     from,
     to,
@@ -450,6 +464,7 @@ const publicPanelForViewer = (
             panelCode: result.panelCode,
             sequence: result.sequence,
             panelName: result.panelName,
+            productionQuantity: result.productionQuantity,
             ...(includeReferences ? { marketerData, ...marketerData } : {}),
             status: result.status,
             deliverySchedule: result.deliverySchedule,
@@ -1741,6 +1756,12 @@ const validateUploadDetails = (bucket, body = {}) => {
     const fileSize = Number(body?.fileSize);
     if (!fileName || !Number.isFinite(fileSize) || fileSize <= 0)
         return { error: { status: 400, message: "بيانات الملف غير مكتملة." } };
+    if (bucket === "executionPdf" && !isDeclaredMediaAllowed({ fileName, mimeType })) {
+        return { error: { status: 400, message: "ملفات PDF التنفيذ تقبل الصور المسموح بها فقط." } };
+    }
+    if (bucket === "manufacturing" && !manufacturingExtensions.has(extensionOf(fileName))) {
+        return { error: { status: 400, message: "صيغة ملف التصنيع غير مسموح بها." } };
+    }
     if (fileSize > MAX_SINGLE_PART_UPLOAD_BYTES)
         return {
             error: {
@@ -1861,6 +1882,16 @@ const completeUploadTo = (bucket) => async (req, res, next) => {
                     status: "error",
                     message: "حجم الملف المرفوع لا يطابق الملف المختار.",
                 });
+        if (bucket === "executionPdf") {
+            const header = await readStoredFileHeader(upload.storageFileId);
+            if (!hasMatchingMediaSignature({ fileName: upload.fileName, header })) {
+                await deleteStoredFile(upload.storageFileId);
+                return res.status(400).json({
+                    status: "error",
+                    message: "صيغة الملف لا تطابق محتواه الفعلي.",
+                });
+            }
+        }
         const entry = {
             storageFileId: stored.id,
             fileName: upload.fileName,
@@ -2198,6 +2229,12 @@ const requestDeliverySchedule = async (req, res, next) => {
                     message: "تم اعتماد موعد اللوحة نهائيًا ولا يمكن للمندوب تغييره.",
                 });
         const value = String(req.body?.requestedDate || "").trim();
+        const productionQuantity = Number(req.body?.productionQuantity);
+        if (!Number.isSafeInteger(productionQuantity) || productionQuantity < 1 || productionQuantity > 10000)
+            return res.status(400).json({
+                status: "error",
+                message: "حدد عدد وحدات صحيحًا من 1 إلى 10000 قبل بدء التنفيذ.",
+            });
         const requestedDate = /^\d{4}-\d{2}-\d{2}$/.test(value)
             ? new Date(`${value}T12:00:00`)
             : new Date("");
@@ -2220,6 +2257,7 @@ const requestDeliverySchedule = async (req, res, next) => {
         const saved = await panels.update(
             { _id: panel._id },
             {
+                productionQuantity,
                 deliverySchedule: {
                     requestedDate,
                     approvedDate: null,
@@ -2380,6 +2418,11 @@ const finishManufacturing = async (req, res, next) => {
             return res
                 .status(400)
                 .json({ status: "error", message: "ارفع ملف تصنيع واحدًا على الأقل." });
+        if (!Number.isSafeInteger(Number(panel.productionQuantity)) || Number(panel.productionQuantity) < 1)
+            return res.status(409).json({
+                status: "error",
+                message: "حدد المندوب عدد وحدات التنفيذ والموعد أولًا قبل بدء الإنتاج.",
+            });
         return transition(req, res, next, {
             from: ["manufacturingFilesPending"],
             to: "manufacturingFilesReady",
@@ -2455,6 +2498,11 @@ const updateStage = async (req, res, next) => {
                 project: await projectResponse(project, req.user),
             });
         }
+        if (!Number.isSafeInteger(Number(panel.productionQuantity)) || Number(panel.productionQuantity) < 1)
+            return res.status(409).json({
+                status: "error",
+                message: "لا يمكن تحديث الإنتاج قبل تحديد عدد وحدات التنفيذ.",
+            });
         const requestedStageKey =
             req.body?.stageKey === "awaitingLaserDownload"
                 ? "pendingLaserDownload"

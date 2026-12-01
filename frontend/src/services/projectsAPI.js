@@ -70,7 +70,7 @@ const mediaMimeType = (file) => {
     if (file.type) return file.type;
     const extension = String(file.name || "").split(".").pop()?.toLowerCase();
     return ({
-        jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif",
+        jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", heic: "image/heic", heif: "image/heif",
         mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg",
         mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime",
     })[extension] || "application/octet-stream";
@@ -118,9 +118,9 @@ export const requestExecutionPdfChanges = (id, panelId) => api.post(`/projects/$
 
 export const confirmProjectExecution = (id, panelId) => api.post(`/projects/${id}/panels/${panelId}/execution/confirm`);
 
-export const requestPanelDeliverySchedule = (projectId, panelId, requestedDate) => api.post(
+export const requestPanelDeliverySchedule = (projectId, panelId, requestedDate, productionQuantity) => api.post(
     `/projects/${projectId}/panels/${panelId}/delivery-schedule/request`,
-    { requestedDate },
+    { requestedDate, productionQuantity },
 );
 
 export const respondPanelDeliverySchedule = (projectId, panelId, decision, responseNote = "", replacementDate = "") => api.post(

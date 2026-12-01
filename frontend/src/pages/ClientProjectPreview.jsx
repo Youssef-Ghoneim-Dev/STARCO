@@ -5,7 +5,6 @@ import {
   getClientProjectPreview,
   getClientProjectPreviewByKey,
 } from "../services/projectsAPI";
-import { createExecutionPreviewImages } from "../utils/executionPdf";
 import { createProjectPreviewImages } from "../utils/projectPdf";
 import { getPanelNameDirection } from "../utils/panelNameDirection";
 import "../styles/ClientProjectPreview.css";
@@ -196,6 +195,9 @@ function ClientProjectPreview() {
                   objectUrls.push(objectUrl);
                   return [fileId, objectUrl];
                 }),
+              );
+              const { createExecutionPreviewImages } = await import(
+                "../utils/executionPdf"
               );
               const images = await createExecutionPreviewImages({
                 ...design,

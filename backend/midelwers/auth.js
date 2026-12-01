@@ -2,11 +2,11 @@ const jwt = require("jsonwebtoken");
 module.exports = (req, res, next) => {
     if (req.headers.authorization) {
         const auth_token = req.headers.authorization.split(" ")[1];
-        const verify = jwt.verify(auth_token, process.env.TOKEN_KEY, (error, decodedToken) => {
+        jwt.verify(auth_token, process.env.TOKEN_KEY, (error, decodedToken) => {
             if (error) {
                 return res.status(401).json({
                     status: "error",
-                    message: `authorization error ${error}`
+                    message: "انتهت جلسة الدخول أو لم تعد صالحة. سجّل الدخول مرة أخرى."
                 })
             }
             else {
@@ -17,7 +17,7 @@ module.exports = (req, res, next) => {
     } else {
         return res.status(403).json({
             status: "error",
-            message: "No token provieded"
+            message: "يلزم تسجيل الدخول أولًا."
         })
     }
 }

@@ -9,7 +9,6 @@ import { showApiErrorToast } from "../../../utils/errorToast";
 import {
   deleteProjectMedia,
   getProjectMedia,
-  getProjectMediaUrl,
   getProjectMediaWhatsappLink,
   uploadProjectMedia,
 } from "../../../services/projectsAPI";
@@ -156,7 +155,13 @@ function WhatsappProjectData({ editable = false }) {
     getProjectMedia(project._id, panel.panelId)
       .then(({ data }) => {
         if (!alive) return;
-        setMedia(Array.isArray(data) ? data : []);
+        const nextMedia = Array.isArray(data) ? data : [];
+        setMedia(nextMedia);
+        setUrls(
+          Object.fromEntries(
+            nextMedia.map((item) => [item.id, item.url || ""]),
+          ),
+        );
         setMediaError("");
       })
       .catch(() => alive && setMediaError("تعذر تحميل مرفقات المشروع الآن."))
@@ -165,29 +170,9 @@ function WhatsappProjectData({ editable = false }) {
       alive = false;
     };
   }, [panel.panelId, project?._id, uploadRefresh]);
-  useEffect(() => {
-    let alive = true;
-    const loadFiles = async () => {
-      const entries = await Promise.all(
-        panelMedia.map(async (item) => {
-          try {
-            const { data } = await getProjectMediaUrl(project._id, item.id);
-            return [item.id, data?.url || ""];
-          } catch {
-            return [item.id, ""];
-          }
-        }),
-      );
-      if (alive) setUrls(Object.fromEntries(entries));
-    };
-    if (project?._id && panelMedia.length) loadFiles();
-    else setUrls({});
-    return () => {
-      alive = false;
-    };
-  }, [panelMedia, project?._id]);
   const images = panelMedia.filter((item) => item.type === "image");
   const audio = panelMedia.filter((item) => item.type === "audio");
+  const videos = panelMedia.filter((item) => item.type === "video");
   const copper = panel.copperDetails || {};
   const copperCatalog = systemConfig?.copperConfiguration?.catalog || [];
   const copperName = (key) =>
@@ -444,6 +429,25 @@ function WhatsappProjectData({ editable = false }) {
             )}
           </div>
         </details>
+        <details>
+          <summary>
+            مقاطع الفيديو <b>{videos.length}</b>
+          </summary>
+          <div className="whatsapp-video-list">
+            {videos.length ? (
+              videos.map((item) => (
+                <MediaItem
+                  key={item.id}
+                  item={item}
+                  url={urls[item.id]}
+                  onDelete={editable ? () => setMediaToDelete(item) : null}
+                />
+              ))
+            ) : (
+              <p>لا توجد مقاطع فيديو لهذه اللوحة.</p>
+            )}
+          </div>
+        </details>
         {mediaError && <p className="whatsapp-media-error">{mediaError}</p>}
       </div>
       {editable && (
@@ -464,7 +468,7 @@ function WhatsappProjectData({ editable = false }) {
             disabled={uploading}
             aria-busy={uploading}
           >
-            {uploading ? "جاري رفع المرفقات..." : "إضافة صور أو تسجيلات صوتية"}
+            {uploading ? "جاري رفع المرفقات..." : "إضافة صور أو تسجيلات أو فيديو"}
           </button>
           {showUploadChoice && (
             <div

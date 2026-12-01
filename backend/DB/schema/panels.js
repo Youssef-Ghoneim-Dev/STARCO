@@ -48,6 +48,8 @@ module.exports = new mongoose.Schema({
         readyAt: { type: Date, default: null }, readyBy: { type: mongoose.Schema.Types.ObjectId, ref: "users", default: null },
         confirmedAt: { type: Date, default: null }, confirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: "users", default: null }, skipped: { type: Boolean, default: false }
     },
+    // Chosen after the execution PDF is confirmed and before production starts.
+    productionQuantity: { type: Number, min: 1, default: null },
     manufacturing: { files: { type: [storedFileSchema], default: [] }, notes: { type: String, default: "" }, engineerNotes: { type: String, default: "" }, productionNotes: { type: String, default: "" }, stages: { type: [stageSchema], default: [] }, lastReminderAt: { type: Date, default: null }, engineerReminderAt: { type: Date, default: null }, engineerDelayedAt: { type: Date, default: null }, engineerDelayReason: { type: String, default: "" } },
     deliverySchedule: {
         requestedDate: { type: Date, default: null },

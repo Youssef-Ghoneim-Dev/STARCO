@@ -1061,7 +1061,7 @@
 
 .panel-delivery-request {
     display: grid;
-    grid-template-columns: minmax(300px, 1fr) auto;
+    grid-template-columns: minmax(150px, .45fr) minmax(300px, 1fr) auto;
     align-items: stretch;
     gap: 12px;
 }
@@ -1084,6 +1084,42 @@
     color: #193d52;
     background: var(--surface);
     font: inherit;
+}
+
+.panel-production-quantity {
+    align-content: center;
+}
+
+.panel-production-quantity input {
+    box-sizing: border-box;
+    min-height: 48px;
+    width: 100%;
+    border: 1px solid #cbdbe4;
+    border-radius: 12px;
+    padding: 0 13px;
+    color: #193d52;
+    background: var(--surface);
+    font: inherit;
+    font-weight: 800;
+}
+
+.production-quantity-reminder {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 14px 0 0;
+    padding: 12px 14px;
+    border: 1px solid #cbdcf4;
+    border-radius: 12px;
+    color: #244f66;
+    background: #f1f6ff;
+    font-size: .9rem;
+}
+
+.production-quantity-reminder svg {
+    flex: 0 0 auto;
+    color: #4b79dd;
+    font-size: 1.25rem;
 }
 
 .panel-delivery-date-picker {

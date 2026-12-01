@@ -20,12 +20,23 @@ function LoginForm() {
   const runActivity = useActivityAction();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loginError, setLoginError] = useState("");
   const [formData, setFormData] = useState({ email: "", password: "" });
   const handleChange = (event) =>
     setFormData((current) => ({
       ...current,
       [event.target.name]: event.target.value,
     }));
+  const explainLoginError = (error, fallback) => {
+    const code = String(error?.response?.data?.code || "");
+    if (code === "EMAIL_USES_PASSWORD")
+      return "هذا الحساب مسجل بالبريد وكلمة المرور. سجّل الدخول بالطريقة العادية.";
+    if (code === "GOOGLE_ACCOUNT_NOT_REGISTERED")
+      return "لا يوجد حساب STARCO مرتبط بحساب Google هذا. أنشئ حسابًا أو استخدم طريقة الدخول المسجلة.";
+    if (error?.response?.status === 401)
+      return "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
+    return error?.response?.data?.message || fallback;
+  };
   const finishSession = async (response) => {
     localStorage.setItem("token", response.headers["x-auth-token"]);
     await reloadProfile();
@@ -37,6 +48,7 @@ function LoginForm() {
   };
   const handleSubmit = async (event) => {
     event.preventDefault();
+    setLoginError("");
     setLoading(true);
     try {
       const operation = await runActivity(
@@ -54,13 +66,16 @@ function LoginForm() {
       if (!operation.visible && !operation.value)
         toast.success("Welcome back.");
     } catch (error) {
-      showApiErrorToast(error, "تعذر تسجيل الدخول.");
+      const message = explainLoginError(error, "تعذر تسجيل الدخول.");
+      setLoginError(message);
+      showApiErrorToast(error, message);
     } finally {
       setLoading(false);
     }
   };
   const signInWithGoogle = async (credentialResponse) => {
     setLoading(true);
+    setLoginError("");
     try {
       const operation = await runActivity(
         "google-login",
@@ -80,7 +95,9 @@ function LoginForm() {
       if (!operation.visible && !operation.value)
         toast.success("Welcome back.");
     } catch (error) {
-      showApiErrorToast(error, "هذا البريد غير مسجل عبر Google بعد.");
+      const message = explainLoginError(error, "تعذر تسجيل الدخول باستخدام Google.");
+      setLoginError(message);
+      showApiErrorToast(error, message);
     } finally {
       setLoading(false);
     }
@@ -103,6 +120,11 @@ function LoginForm() {
         className="auth-body"
         style={{ width: "100%" }}
       >
+        {loginError && (
+          <p className="auth-form-error" role="alert">
+            {loginError}
+          </p>
+        )}
         <AuthInput
           label="Email address"
           type="email"

@@ -25,6 +25,28 @@ const { captureAfterSuccessfulMutation, trackDashboardRequest } = require("./ser
 const ensureUserIndexes = require("./DB/ensureUserIndexes");
 const erwhandling = require("./midelwers/Handeling error");
 
+// Only the deployed web app is allowed to make browser requests to this API.
+// Requests without an Origin are internal/server-to-server and do not need CORS.
+const allowedOrigins = new Set(
+    String(process.env.FRONTEND_ORIGIN || "https://starco-pricing.vercel.app")
+        .split(",")
+        .map((origin) => origin.trim().replace(/\/$/, ""))
+        .filter(Boolean),
+);
+
+const corsOptions = {
+    origin(origin, callback) {
+        if (!origin || allowedOrigins.has(String(origin).replace(/\/$/, ""))) {
+            return callback(null, true);
+        }
+        return callback(new Error("This origin is not allowed."));
+    },
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["x-auth-token"],
+};
+
+app.set("trust proxy", 1);
 app.use(express.json({
     verify: (req, res, buffer) => {
         if (req.url.startsWith(`${baseUrl}whatsapp/webhook`)) {
@@ -32,7 +54,7 @@ app.use(express.json({
         }
     }
 }));
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(helmet());
 app.use(morgan("dev"));
 app.use(baseUrl, trackDashboardRequest);

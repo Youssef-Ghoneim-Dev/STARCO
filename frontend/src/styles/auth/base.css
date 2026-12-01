@@ -57,6 +57,17 @@
     gap: 10px;
 }
 
+.auth-form-error {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+    border-radius: 11px;
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 9%, transparent);
+    font-weight: 800;
+    text-align: start !important;
+}
+
 .auth-footer {
     flex-shrink: 0;
     margin-bottom: 10px;

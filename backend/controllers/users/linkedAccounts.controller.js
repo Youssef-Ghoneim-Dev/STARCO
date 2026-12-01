@@ -116,7 +116,7 @@ const switchLinkedAccount = async (req, res, next) => {
             return res.status(409).json({ status: "error", message: "الحساب بانتظار تفعيل WhatsApp." });
         }
 
-        const token = jwt.sign({ id: target._id }, process.env.TOKEN_KEY);
+        const token = jwt.sign({ id: target._id }, process.env.TOKEN_KEY, { expiresIn: "60d" });
         res.header("Access-Control-Expose-Headers", "*");
         res.header("x-auth-token", token);
         return res.status(200).json({ status: "ok", token });

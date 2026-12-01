@@ -36,7 +36,7 @@ const whatsappActivationUrl = () => {
 };
 
 const issueSession = (res, user) => {
-    const token = jwt.sign({ id: user._id }, process.env.TOKEN_KEY);
+    const token = jwt.sign({ id: user._id }, process.env.TOKEN_KEY, { expiresIn: "60d" });
     res.header("Access-Control-Expose-Headers", "*");
     res.header("x-auth-token", token);
     const account = {
@@ -97,9 +97,9 @@ const login = async (req, res, next) => {
         const user = { ...req.body }
         const queryResult = await findByEmail(user.email)
         if (queryResult === null) {
-            return res.status(404).json({
+            return res.status(401).json({
                 status: "error",
-                message: `Email:${user.email} is Not found`
+                message: "البريد الإلكتروني أو كلمة المرور غير صحيحة."
             })
         }
         if (queryResult.isDeleted) {
@@ -117,7 +117,7 @@ const login = async (req, res, next) => {
         }
         return res.status(401).json({
             status: "error",
-            message: "invaild pass"
+            message: "البريد الإلكتروني أو كلمة المرور غير صحيحة."
         })
     } catch (error) {
         next(error)

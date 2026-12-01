@@ -257,6 +257,10 @@ const handleProductionStageReply = async ({ message, senderPhone, text }) => {
         await sendSafeText(senderPhone, "تعذر العثور على اللوحة المرتبطة برسالة المتابعة.");
         return true;
     }
+    if (!Number.isSafeInteger(Number(panel.productionQuantity)) || Number(panel.productionQuantity) < 1) {
+        await sendSafeText(senderPhone, "لم يُحدد عدد وحدات التنفيذ لهذه اللوحة بعد. افتح المشروع وحدد العدد والموعد أولًا قبل تأكيد المرحلة.");
+        return true;
+    }
 
     await messages.create({
         providerMessageId: message.id,

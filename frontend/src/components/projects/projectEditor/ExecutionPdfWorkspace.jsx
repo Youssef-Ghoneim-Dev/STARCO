@@ -369,11 +369,16 @@ function ExecutionPdfWorkspace() {
       dateInputValue(deliverySchedule.requestedDate) ||
       minimumDeliveryDateValue(),
   );
+  const [productionQuantity, setProductionQuantity] = useState(
+    () => Number(panel?.productionQuantity) || 1,
+  );
   const [replacementDeliveryDate, setReplacementDeliveryDate] = useState(() =>
     minimumDeliveryDateValue(),
   );
   const [deliveryResponseNote, setDeliveryResponseNote] = useState("");
   const [showReplacementDeliveryDialog, setShowReplacementDeliveryDialog] =
+    useState(false);
+  const [showStageCompletionConfirmation, setShowStageCompletionConfirmation] =
     useState(false);
   const stageSavedTimerRef = useRef(null);
   const [selectedSteelThickness, setSelectedSteelThickness] = useState(
@@ -501,11 +506,13 @@ function ExecutionPdfWorkspace() {
         minimumDeliveryDateValue(),
     );
     setDeliveryResponseNote(deliverySchedule.responseNote || "");
+    setProductionQuantity(Number(panel?.productionQuantity) || 1);
   }, [
     panelRecordId,
     deliverySchedule.requestedDate,
     deliverySchedule.approvedDate,
     deliverySchedule.responseNote,
+    panel?.productionQuantity,
   ]);
 
   useEffect(
@@ -1144,6 +1151,8 @@ function ExecutionPdfWorkspace() {
       return toast.error(
         "لا يمكن اختيار يوم الجمعة أو عطلة رسمية موعدًا للتسليم.",
       );
+    if (!Number.isSafeInteger(Number(productionQuantity)) || Number(productionQuantity) < 1)
+      return toast.error("حدد عدد وحدات التنفيذ أولًا.");
     setBusy(true);
     try {
       const operation = await runActivity(
@@ -1160,6 +1169,7 @@ function ExecutionPdfWorkspace() {
             project._id,
             panelRecordId,
             requestedDeliveryDate,
+            Number(productionQuantity),
           ),
       );
       if (operation.skipped) return;
@@ -1418,11 +1428,15 @@ function ExecutionPdfWorkspace() {
       }
     : null;
 
-  const saveProductionStage = async () => {
+  const saveProductionStage = async (confirmedCompletion = false) => {
     if (!stageDecision && !manufacturingNotesChanged)
       return toast.error("اختر حالة المرحلة أو عدّل الملاحظات أولًا.");
     if (stageDecision && !activeProductionStage)
       return toast.error("لا توجد مرحلة إنتاج نشطة حاليًا.");
+    if (stageDecision === "completed" && !confirmedCompletion) {
+      setShowStageCompletionConfirmation(true);
+      return;
+    }
     if (
       stageDecision === "delayed" &&
       activeProductionStage.key !== "awaitingLaserDownload" &&
@@ -1556,6 +1570,9 @@ function ExecutionPdfWorkspace() {
                   )
                 : "لم يتم تحديده"}
             </strong>
+            <span>
+              عدد وحدات التنفيذ: {Number(panel?.productionQuantity) || "لم يُحدد بعد"}
+            </span>
             {deliverySchedule.wasAdjusted && deliverySchedule.requestedDate && (
               <span>
                 الموعد المقترح سابقًا:{" "}
@@ -1571,6 +1588,18 @@ function ExecutionPdfWorkspace() {
           </div>
           {canRequestDeliverySchedule && (
             <div className="panel-delivery-request">
+              <label className="panel-production-quantity">
+                <small>عدد وحدات التنفيذ المطلوبة</small>
+                <input
+                  type="number"
+                  min="1"
+                  max="10000"
+                  step="1"
+                  inputMode="numeric"
+                  value={productionQuantity}
+                  onChange={(event) => setProductionQuantity(event.target.value)}
+                />
+              </label>
               <label className="panel-delivery-date-picker">
                 <span className="panel-delivery-date-icon">
                   <HiOutlineCalendar />
@@ -2030,6 +2059,11 @@ function ExecutionPdfWorkspace() {
                     </div>
                   </header>
 
+                  <div className="production-quantity-reminder" role="status">
+                    <HiOutlineViewGrid />
+                    <span>المطلوب تنفيذ <strong>{Number(panel?.productionQuantity) || 1}</strong> {Number(panel?.productionQuantity) === 1 ? "لوحة" : "لوحات"} كاملة في هذه المرحلة.</span>
+                  </div>
+
                   <div className="production-stage-decision-grid">
                     <button
                       type="button"
@@ -2235,6 +2269,50 @@ function ExecutionPdfWorkspace() {
               </details>
             )}
           </section>
+        )}
+        {showStageCompletionConfirmation && (
+          <div
+            className="media-choice-backdrop"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !busy)
+                setShowStageCompletionConfirmation(false);
+            }}
+          >
+            <section
+              className="media-choice-dialog media-delete-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="stage-completion-confirmation-title"
+            >
+              <h3 id="stage-completion-confirmation-title">تأكيد اكتمال المرحلة</h3>
+              <p>
+                هل أنت متأكد من إتمام <b>{Number(panel?.productionQuantity) || 1}</b>{" "}
+                {Number(panel?.productionQuantity) === 1 ? "لوحة" : "لوحات"} كاملة في مرحلة{" "}
+                {activeProductionStage?.title || "الإنتاج"}؟
+              </p>
+              <div className="media-delete-actions">
+                <button
+                  type="button"
+                  onClick={() => setShowStageCompletionConfirmation(false)}
+                  disabled={busy}
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="button"
+                  className="media-delete-confirm"
+                  onClick={() => {
+                    setShowStageCompletionConfirmation(false);
+                    saveProductionStage(true);
+                  }}
+                  disabled={busy}
+                >
+                  نعم، تم الانتهاء
+                </button>
+              </div>
+            </section>
+          </div>
         )}
       </section>
     );

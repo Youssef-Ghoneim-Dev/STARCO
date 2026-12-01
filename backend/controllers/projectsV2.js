@@ -19,8 +19,13 @@ const {
     createUploadUrl,
     createDownloadUrl,
     getVerifiedStoredFile,
+    readStoredFileHeader,
     MAX_SINGLE_PART_UPLOAD_BYTES,
 } = require("../services/r2Storage");
+const {
+    isDeclaredMediaAllowed,
+    hasMatchingMediaSignature,
+} = require("../services/mediaFileValidation");
 const jwt = require("jsonwebtoken");
 const {
     createInternalNotifications,
@@ -330,6 +335,7 @@ const hydrate = async (project, includeDeleted = false, viewer = null) => {
             panelCode: value.panelCode,
             sequence: value.sequence,
             panelName: value.panelName,
+            productionQuantity: value.productionQuantity,
             ...(includeReferences ? { marketerData, ...marketerData } : {}),
             status: value.status,
             deliverySchedule: withEngineer.deliverySchedule,
@@ -1303,23 +1309,26 @@ const getProjectMedia = async (req, res, next) => {
             ...(requestedPanelId ? { _id: requestedPanelId } : {}),
             ...(allowedStatuses ? { status: { $in: allowedStatuses } } : {}),
         });
-        res.json(
-            projectPanels.flatMap((panel) =>
-                (panel.attachments || []).map((file) => ({
-                    id: file._id,
-                    panelId: panel._id,
-                    type: String(file.mimeType || "").startsWith("audio/")
-                        ? "audio"
-                        : String(file.mimeType || "").startsWith("video/")
-                            ? "video"
-                            : "image",
-                    mimeType: file.mimeType,
-                    fileName: file.fileName,
-                    fileSize: file.fileSize,
-                    createdAt: file.uploadedAt,
-                })),
-            ),
+        const media = projectPanels.flatMap((panel) =>
+            (panel.attachments || []).map((file) => ({ panel, file })),
         );
+        // Return short-lived URLs with the list, rather than requiring the
+        // browser to make one extra API request for every attachment.
+        res.json(await Promise.all(media.map(async ({ panel, file }) => ({
+            id: file._id,
+            panelId: panel._id,
+            type: String(file.mimeType || "").startsWith("audio/")
+                ? "audio"
+                : String(file.mimeType || "").startsWith("video/")
+                    ? "video"
+                    : "image",
+            mimeType: file.mimeType,
+            fileName: file.fileName,
+            fileSize: file.fileSize,
+            createdAt: file.uploadedAt,
+            url: await createDownloadUrl(file.storageFileId),
+            expiresIn: 600,
+        }))));
     } catch (error) {
         next(error);
     }
@@ -1389,7 +1398,7 @@ const validateProjectMediaUpload = (body = {}) => {
     const fileName = String(body.fileName || "").trim();
     const mimeType = String(body.mimeType || "").trim().toLowerCase();
     const fileSize = Number(body.fileSize);
-    if (!fileName || (!mimeType.startsWith("image/") && !mimeType.startsWith("audio/") && !mimeType.startsWith("video/"))) {
+    if (!fileName || !isDeclaredMediaAllowed({ fileName, mimeType })) {
         return { error: { status: 400, message: "اختر صورة أو فيديو أو تسجيلًا صوتيًا أولًا." } };
     }
     if (!Number.isFinite(fileSize) || fileSize <= 0 || fileSize > MAX_SINGLE_PART_UPLOAD_BYTES) {
@@ -1441,6 +1450,11 @@ const completeProjectMediaUpload = async (req, res, next) => {
         const stored = await getVerifiedStoredFile(upload.storageFileId);
         if (!stored.size || stored.size > MAX_SINGLE_PART_UPLOAD_BYTES || (upload.fileSize && stored.size !== Number(upload.fileSize))) {
             return res.status(400).json({ status: "error", message: "تعذر التحقق من المرفق المرفوع." });
+        }
+        const header = await readStoredFileHeader(upload.storageFileId);
+        if (!hasMatchingMediaSignature({ fileName: upload.fileName, header })) {
+            await deleteStoredFile(upload.storageFileId);
+            return res.status(400).json({ status: "error", message: "نوع المرفق لا يطابق محتواه الفعلي." });
         }
         const saved = await panels.update(
             { _id: target.panel._id },

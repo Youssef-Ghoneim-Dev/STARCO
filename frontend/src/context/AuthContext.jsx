@@ -195,7 +195,9 @@ export function AuthProvider({ children }) {
       if (token) {
         loadProfile({ background: true });
       }
-    }, 20000);
+    // Protected requests are already verified by the server. A one-minute
+    // background check still reflects account changes without adding load.
+    }, 60000);
 
     return () => clearInterval(interval);
   }, [loadProfile]);

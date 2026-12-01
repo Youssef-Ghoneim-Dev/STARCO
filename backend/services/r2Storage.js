@@ -88,6 +88,19 @@ const downloadStoredFile = async (key) => {
     };
 };
 
+// Reads only the opening bytes of a direct upload. This lets us verify the
+// actual file signature without downloading a large video or CAD file again.
+const readStoredFileHeader = async (key, maxBytes = 8192) => {
+    const { bucket } = configuration();
+    const size = Math.max(64, Math.min(Number(maxBytes) || 8192, 64 * 1024));
+    const stored = await client().send(new GetObjectCommand({
+        Bucket: bucket,
+        Key: String(key || ""),
+        Range: `bytes=0-${size - 1}`,
+    }));
+    return Buffer.from(await stored.Body.transformToByteArray());
+};
+
 const createDownloadUrl = async (key, downloadName = "") => {
     const { bucket } = configuration();
     return getSignedUrl(client(), new GetObjectCommand({
@@ -124,6 +137,7 @@ module.exports = {
     uploadFile,
     getVerifiedStoredFile,
     downloadStoredFile,
+    readStoredFileHeader,
     deleteStoredFile,
     getConnectionStatus
 };
