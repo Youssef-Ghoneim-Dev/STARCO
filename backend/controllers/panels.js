@@ -465,6 +465,7 @@ const publicPanelForViewer = (
             sequence: result.sequence,
             panelName: result.panelName,
             productionQuantity: result.productionQuantity,
+            productionQuantityConfirmedAt: result.productionQuantityConfirmedAt,
             ...(includeReferences ? { marketerData, ...marketerData } : {}),
             status: result.status,
             deliverySchedule: result.deliverySchedule,
@@ -2229,11 +2230,15 @@ const requestDeliverySchedule = async (req, res, next) => {
                     message: "تم اعتماد موعد اللوحة نهائيًا ولا يمكن للمندوب تغييره.",
                 });
         const value = String(req.body?.requestedDate || "").trim();
-        const productionQuantity = Number(req.body?.productionQuantity);
-        if (!Number.isSafeInteger(productionQuantity) || productionQuantity < 1 || productionQuantity > 10000)
+        const productionQuantity = Number(panel.productionQuantity);
+        if (
+            !Number.isSafeInteger(productionQuantity) ||
+            productionQuantity < 1 ||
+            !panel.productionQuantityConfirmedAt
+        )
             return res.status(400).json({
                 status: "error",
-                message: "حدد عدد وحدات صحيحًا من 1 إلى 10000 قبل بدء التنفيذ.",
+                message: "أكد عدد لوحات التنفيذ أولًا قبل إرسال الموعد.",
             });
         const requestedDate = /^\d{4}-\d{2}-\d{2}$/.test(value)
             ? new Date(`${value}T12:00:00`)
@@ -2257,7 +2262,6 @@ const requestDeliverySchedule = async (req, res, next) => {
         const saved = await panels.update(
             { _id: panel._id },
             {
-                productionQuantity,
                 deliverySchedule: {
                     requestedDate,
                     approvedDate: null,
@@ -2294,6 +2298,66 @@ const requestDeliverySchedule = async (req, res, next) => {
         res.json({
             status: "ok",
             message: "تم إرسال الموعد لمدير التنفيذ.",
+            panel: publicPanel(saved),
+            project: await projectResponse(project),
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+const confirmProductionQuantity = async (req, res, next) => {
+    try {
+        const project = await loadProject(req.params.projectId);
+        const panel = await loadPanel(req.params.projectId, req.params.panelId);
+        if (!project || !panel)
+            return res.status(404).json({ status: "error", message: "اللوحة غير موجودة." });
+
+        const allowed =
+            isOwner(req.user) ||
+            req.user.role === "MarketingManager" ||
+            marketerOwns(req, project, panel);
+        if (!allowed)
+            return res.status(403).json({
+                status: "error",
+                message: "تأكيد عدد لوحات التنفيذ متاح للمندوب وإدارة التسويق.",
+            });
+
+        const editableStatuses = ["executionConfirmed", "manufacturingFilesPending"];
+        if (!editableStatuses.includes(panel.status) || (panel.manufacturing?.files || []).length)
+            return res.status(409).json({
+                status: "error",
+                message: "لا يمكن تعديل العدد بعد بدء تجهيز ملفات التصنيع.",
+            });
+
+        const productionQuantity = Number(req.body?.productionQuantity);
+        if (!Number.isSafeInteger(productionQuantity) || productionQuantity < 1 || productionQuantity > 10000)
+            return res.status(400).json({
+                status: "error",
+                message: "حدد عدد لوحات صحيحًا من 1 إلى 10000.",
+            });
+
+        const isEdit = Number(panel.productionQuantity) > 0;
+        const saved = await panels.update(
+            { _id: panel._id },
+            {
+                productionQuantity,
+                productionQuantityConfirmedAt: new Date(),
+                productionQuantityConfirmedBy: req.user._id,
+                $push: {
+                    statusHistory: history(
+                        req,
+                        panel.status,
+                        panel.status,
+                        isEdit ? "productionQuantityUpdated" : "productionQuantityConfirmed",
+                        String(productionQuantity),
+                    ),
+                },
+            },
+        );
+
+        res.json({
+            status: "ok",
+            message: isEdit ? "تم تعديل عدد لوحات التنفيذ." : "تم تأكيد عدد لوحات التنفيذ.",
             panel: publicPanel(saved),
             project: await projectResponse(project),
         });
@@ -2418,7 +2482,11 @@ const finishManufacturing = async (req, res, next) => {
             return res
                 .status(400)
                 .json({ status: "error", message: "ارفع ملف تصنيع واحدًا على الأقل." });
-        if (!Number.isSafeInteger(Number(panel.productionQuantity)) || Number(panel.productionQuantity) < 1)
+        if (
+            !Number.isSafeInteger(Number(panel.productionQuantity)) ||
+            Number(panel.productionQuantity) < 1 ||
+            !panel.productionQuantityConfirmedAt
+        )
             return res.status(409).json({
                 status: "error",
                 message: "حدد المندوب عدد وحدات التنفيذ والموعد أولًا قبل بدء الإنتاج.",
@@ -2498,7 +2566,11 @@ const updateStage = async (req, res, next) => {
                 project: await projectResponse(project, req.user),
             });
         }
-        if (!Number.isSafeInteger(Number(panel.productionQuantity)) || Number(panel.productionQuantity) < 1)
+        if (
+            !Number.isSafeInteger(Number(panel.productionQuantity)) ||
+            Number(panel.productionQuantity) < 1 ||
+            !panel.productionQuantityConfirmedAt
+        )
             return res.status(409).json({
                 status: "error",
                 message: "لا يمكن تحديث الإنتاج قبل تحديد عدد وحدات التنفيذ.",
@@ -2694,6 +2766,7 @@ module.exports = {
     skipExecutionPdf,
     requestExecutionPdfChanges,
     confirmExecution,
+    confirmProductionQuantity,
     requestDeliverySchedule,
     respondDeliverySchedule,
     signManufacturingUpload: signUploadTo("manufacturing"),

@@ -24,6 +24,7 @@ router.post("/:panelId/execution-pdf/finish", controller.finishExecutionPdf);
 router.post("/:panelId/execution-pdf/skip", controller.skipExecutionPdf);
 router.post("/:panelId/execution-pdf/request-changes", controller.requestExecutionPdfChanges);
 router.post("/:panelId/execution/confirm", controller.confirmExecution);
+router.post("/:panelId/production-quantity/confirm", controller.confirmProductionQuantity);
 router.post("/:panelId/delivery-schedule/request", controller.requestDeliverySchedule);
 router.post("/:panelId/delivery-schedule/respond", controller.respondDeliverySchedule);
 router.post("/:panelId/manufacturing/files/sign", controller.signManufacturingUpload);

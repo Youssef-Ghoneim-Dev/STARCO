@@ -118,9 +118,14 @@ export const requestExecutionPdfChanges = (id, panelId) => api.post(`/projects/$
 
 export const confirmProjectExecution = (id, panelId) => api.post(`/projects/${id}/panels/${panelId}/execution/confirm`);
 
-export const requestPanelDeliverySchedule = (projectId, panelId, requestedDate, productionQuantity) => api.post(
+export const confirmProductionQuantity = (projectId, panelId, productionQuantity) => api.post(
+    `/projects/${projectId}/panels/${panelId}/production-quantity/confirm`,
+    { productionQuantity },
+);
+
+export const requestPanelDeliverySchedule = (projectId, panelId, requestedDate) => api.post(
     `/projects/${projectId}/panels/${panelId}/delivery-schedule/request`,
-    { requestedDate, productionQuantity },
+    { requestedDate },
 );
 
 export const respondPanelDeliverySchedule = (projectId, panelId, decision, responseNote = "", replacementDate = "") => api.post(

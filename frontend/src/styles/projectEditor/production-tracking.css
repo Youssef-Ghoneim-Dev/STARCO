@@ -1061,9 +1061,10 @@
 
 .panel-delivery-request {
     display: grid;
-    grid-template-columns: minmax(150px, .45fr) minmax(300px, 1fr) auto;
-    align-items: stretch;
+    grid-template-columns: minmax(300px, 1fr) auto;
+    align-items: end;
     gap: 12px;
+    min-width: 0;
 }
 
 .panel-delivery-request label,
@@ -1086,29 +1087,70 @@
     font: inherit;
 }
 
-.panel-production-quantity {
-    align-content: center;
-    min-width: 165px;
+.panel-production-quantity-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin: 16px 0 0;
+    padding: 16px 18px;
+    border: 1px solid #bed7e6;
+    border-radius: 16px;
+    color: #173e55;
+    background: linear-gradient(135deg, #f7fcff, #eaf5fb);
 }
 
-.panel-production-quantity input {
-    box-sizing: border-box;
-    min-height: 48px;
+.panel-production-quantity-card > div { display: grid; gap: 3px; }
+.panel-production-quantity-card small { color: #4d7790; font-size: .75rem; font-weight: 800; }
+.panel-production-quantity-card h3 { margin: 0; color: #1e506c; font-size: 1.04rem; }
+.panel-production-quantity-card p { margin: 0; color: #688292; font-size: .8rem; }
+.panel-production-quantity-actions { display: grid; gap: 8px; width: min(100%, 292px); min-width: 260px; }
+.panel-production-quantity-actions > label { display: grid; gap: 6px; color: #315a73; font-size: .78rem; font-weight: 800; }
+.panel-production-quantity-actions input { width: 100%; box-sizing: border-box; min-height: 48px; border: 1px solid #8fbdd4; border-radius: 12px; padding: 0 12px; color: #173e55; background: var(--surface); font: inherit; font-size: 1rem; font-weight: 900; text-align: center; }
+.panel-production-quantity-actions > div { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.panel-production-quantity-actions button,
+.panel-production-quantity-confirmed button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; border: 0; border-radius: 10px; padding: 0 13px; color: #fff; background: var(--primary); font: inherit; font-size: .8rem; font-weight: 800; cursor: pointer; }
+.panel-production-quantity-actions button.secondary,
+.panel-production-quantity-confirmed button.secondary { color: #315a73; border: 1px solid #a8c9da; background: transparent; }
+.panel-production-quantity-actions button:disabled,
+.panel-production-quantity-confirmed button:disabled { opacity: .58; cursor: wait; }
+.panel-production-quantity-confirmed { display: grid; grid-template-columns: auto auto; align-items: center; justify-items: end; gap: 2px 9px; }
+.panel-production-quantity-confirmed strong { grid-row: span 2; min-width: 45px; color: #167245; font-size: 1.5rem; text-align: center; }
+.panel-production-quantity-confirmed span { color: #167245; font-size: .78rem; font-weight: 900; }
+.panel-production-quantity-actions > div > button,
+.panel-production-quantity-confirmed button { grid-column: 1 / -1; width: 100%; min-height: 42px; margin-top: 0; }
+.panel-production-quantity-card > label { display: grid; gap: 5px; min-width: 150px; color: #315f78; font-size: .78rem; font-weight: 900; }
+.panel-production-quantity-card input {
+    min-height: 46px;
     width: 100%;
-    border: 1px solid #cbdbe4;
+    box-sizing: border-box;
+    border: 1px solid #76a9c1;
     border-radius: 12px;
-    padding: 0 13px;
-    color: #193d52;
-    background: var(--surface);
+    padding: 0 12px;
+    color: #173e55;
+    background: #fff;
     font: inherit;
-    font-weight: 800;
+    font-size: 1.15rem;
+    font-weight: 900;
+    text-align: center;
+}
+.panel-production-quantity-card > strong {
+    display: grid;
+    place-items: center;
+    min-width: 92px;
+    min-height: 52px;
+    padding: 0 13px;
+    border-radius: 13px;
+    color: #fff;
+    background: #34728f;
+    font-size: 1.25rem;
 }
 
 .production-quantity-reminder {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin: 14px 0 0;
+    margin: 14px 0 16px;
     padding: 12px 14px;
     border: 1px solid #cbdcf4;
     border-radius: 12px;
@@ -1231,6 +1273,25 @@
     min-height: 58px;
     height: 58px;
     white-space: nowrap;
+}
+
+/* On tablet widths the date box and the long confirmation label cannot
+   coexist beside the summary safely.  Give the request its own full row
+   before either control can overflow the card. */
+@media (max-width: 1200px) {
+    .panel-delivery-schedule-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .panel-delivery-request {
+        grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+    }
+
+    .panel-delivery-request button {
+        width: 100%;
+        white-space: normal;
+    }
 }
 
 .panel-delivery-request button svg {
@@ -1436,6 +1497,16 @@ html[data-theme="dark"] .panel-delivery-response button.reject {
 }
 
 @media (max-width: 600px) {
+    .panel-production-quantity-card {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .panel-production-quantity-actions,
+    .panel-production-quantity-confirmed,
+    .panel-production-quantity-card > strong { width: 100%; min-width: 0; }
+
     .execution-pdf-workspace {
         padding: 17px;
         border-radius: 16px;

@@ -336,6 +336,7 @@ const hydrate = async (project, includeDeleted = false, viewer = null) => {
             sequence: value.sequence,
             panelName: value.panelName,
             productionQuantity: value.productionQuantity,
+            productionQuantityConfirmedAt: value.productionQuantityConfirmedAt,
             ...(includeReferences ? { marketerData, ...marketerData } : {}),
             status: value.status,
             deliverySchedule: withEngineer.deliverySchedule,

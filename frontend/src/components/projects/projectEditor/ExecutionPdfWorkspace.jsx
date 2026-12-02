@@ -39,6 +39,7 @@ import {
   deleteExecutionPdfFile,
   finishManufacturingFiles,
   confirmProjectExecution,
+  confirmProductionQuantity,
   getExecutionPdfFile,
   getManufacturingArchive,
   getManufacturingFileUrl,
@@ -372,6 +373,8 @@ function ExecutionPdfWorkspace() {
   const [productionQuantity, setProductionQuantity] = useState(
     () => Number(panel?.productionQuantity) || 1,
   );
+  const [isEditingProductionQuantity, setIsEditingProductionQuantity] =
+    useState(false);
   const [replacementDeliveryDate, setReplacementDeliveryDate] = useState(() =>
     minimumDeliveryDateValue(),
   );
@@ -455,6 +458,14 @@ function ExecutionPdfWorkspace() {
     ["Marketer", "MarketingManager", "OwnerManager"].includes(user?.role) &&
     deliveryScheduleAvailable &&
     ["none", "pending"].includes(deliverySchedule.status || "none");
+  const canManageProductionQuantity =
+    ["Marketer", "MarketingManager", "OwnerManager"].includes(user?.role) &&
+    ["executionConfirmed", "manufacturingFilesPending"].includes(panel?.status) &&
+    !(panel?.manufacturing?.files || []).length;
+  const hasConfirmedProductionQuantity =
+    Number.isSafeInteger(Number(panel?.productionQuantity)) &&
+    Number(panel?.productionQuantity) > 0 &&
+    Boolean(panel?.productionQuantityConfirmedAt);
   const canRespondDeliverySchedule =
     [
       "ProductionManager",
@@ -507,6 +518,7 @@ function ExecutionPdfWorkspace() {
     );
     setDeliveryResponseNote(deliverySchedule.responseNote || "");
     setProductionQuantity(Number(panel?.productionQuantity) || 1);
+    setIsEditingProductionQuantity(false);
   }, [
     panelRecordId,
     deliverySchedule.requestedDate,
@@ -1151,8 +1163,8 @@ function ExecutionPdfWorkspace() {
       return toast.error(
         "لا يمكن اختيار يوم الجمعة أو عطلة رسمية موعدًا للتسليم.",
       );
-    if (!Number.isSafeInteger(Number(productionQuantity)) || Number(productionQuantity) < 1)
-      return toast.error("حدد عدد وحدات التنفيذ أولًا.");
+    if (!hasConfirmedProductionQuantity)
+      return toast.error("أكد عدد لوحات التنفيذ أولًا قبل إرسال الموعد.");
     setBusy(true);
     try {
       const operation = await runActivity(
@@ -1169,7 +1181,6 @@ function ExecutionPdfWorkspace() {
             project._id,
             panelRecordId,
             requestedDeliveryDate,
-            Number(productionQuantity),
           ),
       );
       if (operation.skipped) return;
@@ -1183,6 +1194,39 @@ function ExecutionPdfWorkspace() {
       toast.success(data.message || "تم إرسال الموعد لمدير التنفيذ.");
     } catch (error) {
       showApiErrorToast(error, "تعذر إرسال الموعد.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmQuantity = async () => {
+    const quantity = Number(productionQuantity);
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10000)
+      return toast.error("حدد عدد لوحات صحيحًا من 1 إلى 10000.");
+    setBusy(true);
+    try {
+      const operation = await runActivity(
+        "confirm-production-quantity",
+        {
+          title: hasConfirmedProductionQuantity
+            ? "تعديل عدد لوحات التنفيذ"
+            : "تأكيد عدد لوحات التنفيذ",
+          message: "يتم حفظ العدد المعتمد...",
+          type: "save",
+          successMessage: hasConfirmedProductionQuantity
+            ? "تم تعديل عدد لوحات التنفيذ."
+            : "تم تأكيد عدد لوحات التنفيذ.",
+          errorMessage: "تعذر حفظ عدد لوحات التنفيذ.",
+        },
+        () => confirmProductionQuantity(project._id, panelRecordId, quantity),
+      );
+      if (operation.skipped) return;
+      const { data } = operation.value;
+      setProject(withProjectMetadata(data.project, user?.name || project.lastUpdatedByName));
+      setIsEditingProductionQuantity(false);
+      toast.success(data.message || "تم تأكيد عدد لوحات التنفيذ.");
+    } catch (error) {
+      showApiErrorToast(error, "تعذر حفظ عدد لوحات التنفيذ.");
     } finally {
       setBusy(false);
     }
@@ -1539,6 +1583,7 @@ function ExecutionPdfWorkspace() {
     )
       return null;
     return (
+      <>
       <section
         className={`panel-delivery-schedule ${deliverySchedule.status || "none"}`}
       >
@@ -1570,9 +1615,6 @@ function ExecutionPdfWorkspace() {
                   )
                 : "لم يتم تحديده"}
             </strong>
-            <span>
-              عدد وحدات التنفيذ: {Number(panel?.productionQuantity) || "لم يُحدد بعد"}
-            </span>
             {deliverySchedule.wasAdjusted && deliverySchedule.requestedDate && (
               <span>
                 الموعد المقترح سابقًا:{" "}
@@ -1588,18 +1630,6 @@ function ExecutionPdfWorkspace() {
           </div>
           {canRequestDeliverySchedule && (
             <div className="panel-delivery-request">
-              <label className="panel-production-quantity">
-                <small>عدد وحدات التنفيذ المطلوبة</small>
-                <input
-                  type="number"
-                  min="1"
-                  max="10000"
-                  step="1"
-                  inputMode="numeric"
-                  value={productionQuantity}
-                  onChange={(event) => setProductionQuantity(event.target.value)}
-                />
-              </label>
               <label className="panel-delivery-date-picker">
                 <span className="panel-delivery-date-icon">
                   <HiOutlineCalendar />
@@ -1761,6 +1791,66 @@ function ExecutionPdfWorkspace() {
           </div>
         )}
       </section>
+      <section className="panel-production-quantity-card">
+        <div>
+          <small>تجهيز قبل بدء الإنتاج</small>
+          <h3>عدد لوحات التنفيذ المطلوبة</h3>
+          <p>يجب اعتماد العدد قبل بدء ملفات التصنيع ومراحل الإنتاج.</p>
+        </div>
+        {canManageProductionQuantity && (!hasConfirmedProductionQuantity || isEditingProductionQuantity) ? (
+          <div className="panel-production-quantity-actions">
+            <label>
+              <span>العدد</span>
+              <input
+                type="number"
+                min="1"
+                max="10000"
+                step="1"
+                inputMode="numeric"
+                value={productionQuantity}
+                onChange={(event) => setProductionQuantity(event.target.value)}
+              />
+            </label>
+            <div>
+              {hasConfirmedProductionQuantity && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    setProductionQuantity(Number(panel?.productionQuantity) || 1);
+                    setIsEditingProductionQuantity(false);
+                  }}
+                  disabled={busy}
+                >
+                  إلغاء
+                </button>
+              )}
+              <button type="button" onClick={confirmQuantity} disabled={busy}>
+                <HiOutlineCheckCircle />
+                {hasConfirmedProductionQuantity ? "حفظ التعديل" : "تأكيد العدد"}
+              </button>
+            </div>
+          </div>
+        ) : hasConfirmedProductionQuantity ? (
+          <div className="panel-production-quantity-confirmed">
+            <strong>{Number(panel.productionQuantity)}</strong>
+            <span>تم تأكيد العدد</span>
+            {canManageProductionQuantity && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setIsEditingProductionQuantity(true)}
+                disabled={busy}
+              >
+                تعديل العدد
+              </button>
+            )}
+          </div>
+        ) : (
+          <strong>لم يُحدد بعد</strong>
+        )}
+      </section>
+      </>
     );
   };
 
